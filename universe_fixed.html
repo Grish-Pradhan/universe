@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COSMOS INFINITUM — Universal Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@200;300;400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --cyan:#00f5ff;--magenta:#ff006e;--gold:#ffd700;--violet:#7c3aed;
+  --deepblue:#0a0a2e;--neon-green:#39ff14;
+}
+body{font-family:'Exo 2',sans-serif;overflow:hidden;background:#000;color:#fff;cursor:none}
+canvas{display:block}
+#cv{position:fixed;top:0;left:0;width:100%;height:100%}
+
+/* Custom Cursor */
+#cursor{position:fixed;width:20px;height:20px;border:2px solid var(--cyan);border-radius:50%;pointer-events:none;z-index:99999;transform:translate(-50%,-50%);transition:transform 0.1s,border-color 0.3s,width 0.3s,height 0.3s;mix-blend-mode:screen}
+#cursor-dot{position:fixed;width:4px;height:4px;background:var(--cyan);border-radius:50%;pointer-events:none;z-index:99999;transform:translate(-50%,-50%)}
+#cursor.hover{width:40px;height:40px;border-color:var(--magenta);border-width:1px}
+
+/* Loading */
+#loader{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 50%,#0d0d3d 0%,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity 1.5s ease}
+#loader.fade{opacity:0;pointer-events:none}
+.loader-logo{font-family:'Orbitron',monospace;font-size:clamp(32px,8vw,80px);font-weight:900;letter-spacing:0.15em;background:linear-gradient(135deg,var(--cyan) 0%,var(--violet) 40%,var(--magenta) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:pulse-logo 2s ease-in-out infinite;margin-bottom:8px}
+.loader-sub{font-size:clamp(10px,1.5vw,14px);letter-spacing:0.5em;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:50px}
+@keyframes pulse-logo{0%,100%{filter:drop-shadow(0 0 20px rgba(0,245,255,0.5))}50%{filter:drop-shadow(0 0 60px rgba(0,245,255,0.9))}}
+.progress-wrap{width:min(380px,80vw);position:relative}
+.progress-bg{width:100%;height:2px;background:rgba(255,255,255,0.05);border-radius:1px;overflow:hidden;margin-bottom:12px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--magenta));width:0%;transition:width 0.4s ease;box-shadow:0 0 12px var(--cyan)}
+.progress-label{font-size:11px;letter-spacing:3px;color:rgba(0,245,255,0.6);text-align:center}
+#enter-btn{margin-top:40px;padding:16px 60px;font-family:'Orbitron',monospace;font-size:14px;letter-spacing:4px;font-weight:700;background:transparent;border:1px solid var(--cyan);color:var(--cyan);cursor:pointer;text-transform:uppercase;opacity:0;pointer-events:none;transition:all 0.4s ease;position:relative;overflow:hidden}
+#enter-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--cyan),var(--magenta));opacity:0;transition:opacity 0.4s}
+#enter-btn:hover::before{opacity:0.15}
+#enter-btn:hover{box-shadow:0 0 40px rgba(0,245,255,0.4);transform:translateY(-2px)}
+#enter-btn.show{opacity:1;pointer-events:auto}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:100}
+.hud-tl,.hud-tr,.hud-bl,.hud-br{position:absolute;pointer-events:auto}
+.hud-tl{top:24px;left:24px}
+.hud-tr{top:24px;right:24px}
+.hud-bl{bottom:24px;left:24px}
+.hud-br{bottom:24px;right:24px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+
+/* HUD Panels */
+.panel{background:rgba(0,0,0,0.7);border:1px solid rgba(0,245,255,0.15);backdrop-filter:blur(20px);padding:16px 20px}
+.panel-title{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:3px;color:rgba(0,245,255,0.5);text-transform:uppercase;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(0,245,255,0.1)}
+.data-row{display:flex;justify-content:space-between;gap:24px;margin-bottom:6px;font-size:12px}
+.data-label{color:rgba(255,255,255,0.35);letter-spacing:1px;font-size:10px}
+.data-val{color:var(--cyan);font-weight:600;letter-spacing:1px;font-family:'Orbitron',monospace;font-size:10px}
+.data-val.hot{color:var(--gold)}
+.data-val.pink{color:var(--magenta)}
+
+/* Nav Tabs */
+.nav-tabs{display:flex;gap:6px;margin-bottom:10px}
+.nav-tab{padding:6px 14px;font-family:'Orbitron',monospace;font-size:9px;letter-spacing:2px;background:transparent;border:1px solid rgba(0,245,255,0.2);color:rgba(0,245,255,0.5);cursor:pointer;transition:all 0.3s;text-transform:uppercase}
+.nav-tab:hover,.nav-tab.active{background:rgba(0,245,255,0.1);border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 12px rgba(0,245,255,0.2)}
+
+/* Universe Selector */
+#universe-selector{width:280px}
+.universe-item{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border:1px solid transparent;transition:all 0.3s;margin-bottom:4px}
+.universe-item:hover{border-color:rgba(0,245,255,0.2);background:rgba(0,245,255,0.05)}
+.universe-item.active{border-color:rgba(0,245,255,0.5);background:rgba(0,245,255,0.08)}
+.uni-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.uni-name{font-size:12px;font-weight:600;color:#fff;letter-spacing:1px}
+.uni-type{font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:1px}
+.uni-dist{font-size:9px;font-family:'Orbitron',monospace;color:var(--cyan);opacity:0.7;margin-left:auto}
+
+/* Info Panel (legacy — hidden, replaced by modal) */
+#info-panel{display:none}
+
+/* Planet Detail Modal */
+#planet-modal{
+  position:fixed;inset:0;z-index:800;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0);
+  pointer-events:none;
+  transition:background 0.4s ease;
+}
+#planet-modal.open{
+  background:rgba(0,0,8,0.85);
+  pointer-events:auto;
+  backdrop-filter:blur(8px);
+}
+#planet-modal-inner{
+  position:relative;
+  width:min(820px,95vw);
+  max-height:90vh;
+  background:rgba(2,2,18,0.97);
+  border:1px solid rgba(0,245,255,0.18);
+  box-shadow:0 0 80px rgba(0,245,255,0.08), 0 0 200px rgba(255,0,110,0.06), inset 0 0 60px rgba(0,0,0,0.4);
+  display:flex;
+  flex-direction:column;
+  transform:scale(0.88) translateY(30px);
+  opacity:0;
+  transition:transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease;
+  overflow:hidden;
+}
+#planet-modal.open #planet-modal-inner{
+  transform:scale(1) translateY(0);
+  opacity:1;
+}
+/* corner accents */
+#planet-modal-inner::before,#planet-modal-inner::after{
+  content:'';position:absolute;width:20px;height:20px;pointer-events:none;
+}
+#planet-modal-inner::before{top:0;left:0;border-top:1px solid var(--cyan);border-left:1px solid var(--cyan);}
+#planet-modal-inner::after{bottom:0;right:0;border-bottom:1px solid var(--magenta);border-right:1px solid var(--magenta);}
+
+/* Modal Header */
+.modal-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:22px 28px 16px;
+  border-bottom:1px solid rgba(0,245,255,0.08);
+  flex-shrink:0;
+}
+.modal-title-block{display:flex;flex-direction:column;gap:4px}
+.modal-name{
+  font-family:'Orbitron',monospace;font-size:clamp(20px,3.5vw,32px);font-weight:900;
+  letter-spacing:3px;
+  background:linear-gradient(90deg,#fff 0%,var(--cyan) 50%,var(--magenta) 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.modal-tag{font-size:10px;letter-spacing:5px;color:rgba(0,245,255,0.5);text-transform:uppercase;}
+#modal-close{
+  background:none;border:1px solid rgba(255,255,255,0.12);
+  color:rgba(255,255,255,0.35);width:36px;height:36px;
+  cursor:pointer;font-size:18px;line-height:1;
+  transition:all 0.3s;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+}
+#modal-close:hover{border-color:var(--magenta);color:var(--magenta);box-shadow:0 0 16px rgba(255,0,110,0.3);}
+
+/* Modal Body */
+.modal-body{
+  display:grid;grid-template-columns:280px 1fr;
+  flex:1;overflow:hidden;
+}
+@media(max-width:640px){
+  .modal-body{grid-template-columns:1fr;grid-template-rows:200px 1fr;}
+}
+
+/* Planet Viewer */
+#modal-canvas-wrap{
+  background:radial-gradient(ellipse at center, rgba(0,20,40,0.6) 0%, transparent 70%);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  border-right:1px solid rgba(0,245,255,0.06);
+  min-height:280px;
+}
+#modal-canvas{display:block;width:100%;height:100%;}
+.planet-glow-ring{
+  position:absolute;inset:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 30%, rgba(0,245,255,0.03) 70%, transparent 100%);
+}
+/* spin rings decorative */
+.modal-ring{
+  position:absolute;border-radius:50%;
+  border:1px solid rgba(0,245,255,0.08);
+  animation:modal-spin linear infinite;
+  pointer-events:none;
+}
+.modal-ring:nth-child(1){width:90%;height:90%;animation-duration:18s;}
+.modal-ring:nth-child(2){width:75%;height:75%;animation-duration:12s;animation-direction:reverse;border-color:rgba(255,0,110,0.06);}
+@keyframes modal-spin{to{transform:rotate(360deg)}}
+
+/* Info Side */
+.modal-info{
+  padding:20px 24px;
+  overflow-y:auto;
+  display:flex;flex-direction:column;gap:16px;
+}
+.modal-info::-webkit-scrollbar{width:3px;}
+.modal-info::-webkit-scrollbar-track{background:transparent;}
+.modal-info::-webkit-scrollbar-thumb{background:rgba(0,245,255,0.2);border-radius:2px;}
+
+.modal-section-label{
+  font-size:8px;letter-spacing:4px;color:rgba(0,245,255,0.35);
+  text-transform:uppercase;margin-bottom:6px;
+  padding-bottom:5px;border-bottom:1px solid rgba(0,245,255,0.06);
+}
+.modal-desc{font-size:12.5px;line-height:1.85;color:rgba(255,255,255,0.62);}
+
+.modal-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.modal-stat{
+  background:rgba(0,245,255,0.03);
+  border:1px solid rgba(0,245,255,0.1);
+  padding:10px 12px;
+  transition:border-color 0.2s,background 0.2s;
+}
+.modal-stat:hover{border-color:rgba(0,245,255,0.3);background:rgba(0,245,255,0.06);}
+.modal-stat .sl{font-size:8px;letter-spacing:2px;color:rgba(255,255,255,0.28);text-transform:uppercase;margin-bottom:3px;}
+.modal-stat .sv{font-size:13px;font-family:'Orbitron',monospace;color:#fff;font-weight:700;letter-spacing:1px;}
+
+/* type badge */
+.type-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 12px;font-size:9px;letter-spacing:3px;
+  border:1px solid;text-transform:uppercase;font-family:'Orbitron',monospace;
+  width:fit-content;
+}
+.type-badge.star{border-color:rgba(255,215,0,0.4);color:var(--gold);background:rgba(255,215,0,0.05);}
+.type-badge.planet{border-color:rgba(0,245,255,0.4);color:var(--cyan);background:rgba(0,245,255,0.05);}
+.type-badge.ringed{border-color:rgba(191,95,255,0.4);color:#bf5fff;background:rgba(191,95,255,0.05);}
+.type-badge.blackhole{border-color:rgba(255,0,110,0.4);color:var(--magenta);background:rgba(255,0,110,0.05);}
+.type-badge.dwarf{border-color:rgba(160,128,96,0.4);color:#a08060;background:rgba(160,128,96,0.05);}
+
+/* focus hint in modal */
+.modal-hint{
+  font-size:9px;letter-spacing:2px;color:rgba(255,255,255,0.2);
+  text-transform:uppercase;text-align:center;
+  padding:10px;border-top:1px solid rgba(0,245,255,0.05);
+  flex-shrink:0;
+}
+
+/* HTML labels overlay */
+#labels-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:60;
+  overflow:hidden;
+}
+.planet-label{
+  position:absolute;
+  transform:translate(-50%,-100%);
+  font-family:'Orbitron',monospace;
+  font-size:10px;
+  letter-spacing:2px;
+  color:rgba(255,255,255,0.85);
+  text-shadow:0 0 8px currentColor;
+  white-space:nowrap;
+  pointer-events:none;
+  transition:opacity 0.3s;
+  padding-bottom:4px;
+  text-transform:uppercase;
+}
+.planet-label::after{
+  content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:3px;height:3px;border-radius:50%;background:currentColor;
+  box-shadow:0 0 6px currentColor;
+}
+
+/* Controls overlay */
+#ctrl-panel{width:220px}
+.ctrl-btn{display:flex;align-items:center;gap:10px;width:100%;padding:9px 14px;background:transparent;border:1px solid rgba(0,245,255,0.12);color:rgba(255,255,255,0.6);font-family:'Exo 2',sans-serif;font-size:11px;font-weight:600;cursor:pointer;margin-bottom:4px;transition:all 0.25s;letter-spacing:1px;text-transform:uppercase}
+.ctrl-btn:hover{background:rgba(0,245,255,0.06);border-color:rgba(0,245,255,0.4);color:var(--cyan);transform:translateX(-3px)}
+.ctrl-btn.on{background:rgba(0,245,255,0.1);border-color:var(--cyan);color:var(--cyan)}
+.ctrl-icon{width:18px;font-size:13px;text-align:center;flex-shrink:0}
+.speed-row{display:flex;gap:4px;margin-bottom:8px}
+.spd-btn{flex:1;padding:7px;font-family:'Orbitron',monospace;font-size:9px;background:transparent;border:1px solid rgba(0,245,255,0.15);color:rgba(0,245,255,0.5);cursor:pointer;letter-spacing:1px;transition:all 0.2s;text-align:center}
+.spd-btn:hover,.spd-btn.on{background:rgba(0,245,255,0.1);border-color:var(--cyan);color:var(--cyan)}
+
+/* Minimap */
+#minimap{width:160px;height:160px;position:relative;overflow:hidden;border:1px solid rgba(0,245,255,0.15);background:rgba(0,0,0,0.8);margin-bottom:10px}
+#minimap canvas{width:100%;height:100%}
+.minimap-label{font-family:'Orbitron',monospace;font-size:8px;letter-spacing:2px;color:rgba(0,245,255,0.4);text-align:center;margin-bottom:6px}
+
+/* Crosshair */
+#xhair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:50;opacity:0.4;transition:opacity 0.3s}
+#xhair svg{width:40px;height:40px}
+#xhair.lock{opacity:1}
+#xhair.lock svg .xh{stroke:var(--magenta);filter:drop-shadow(0 0 6px var(--magenta))}
+
+/* Warp flash */
+#warp{position:fixed;inset:0;pointer-events:none;z-index:300;opacity:0;background:radial-gradient(ellipse at center,rgba(0,245,255,0.15) 0%,transparent 70%)}
+#warp.active{animation:warp-pulse 0.8s ease-in-out}
+@keyframes warp-pulse{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
+
+/* Scanline effect */
+#scanlines{position:fixed;inset:0;pointer-events:none;z-index:400;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.015) 2px,rgba(0,0,0,0.015) 4px);opacity:0.8}
+
+/* Tooltip */
+#tooltip{position:fixed;background:rgba(0,0,0,0.9);border:1px solid rgba(0,245,255,0.3);padding:8px 14px;font-size:11px;color:var(--cyan);pointer-events:none;letter-spacing:1px;z-index:500;opacity:0;transition:opacity 0.2s;font-family:'Orbitron',monospace;white-space:nowrap}
+#tooltip.show{opacity:1}
+
+/* Notification */
+#notif{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);background:rgba(0,0,0,0.85);border:1px solid rgba(0,245,255,0.3);padding:10px 24px;font-size:11px;letter-spacing:3px;color:var(--cyan);opacity:0;transition:all 0.4s;z-index:500;pointer-events:none;font-family:'Orbitron',monospace;text-transform:uppercase}
+#notif.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Compass */
+#compass{position:fixed;top:50%;right:24px;transform:translateY(-50%);width:60px;pointer-events:none;opacity:0.4}
+#compass svg{width:60px;height:60px;animation:spin-slow 20s linear infinite}
+@keyframes spin-slow{to{transform:rotate(360deg)}}
+
+/* Help */
+#help-btn{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.3);padding:7px 20px;font-size:10px;letter-spacing:3px;cursor:pointer;transition:all 0.3s;font-family:'Exo 2',sans-serif;z-index:200}
+#help-btn:hover{border-color:rgba(0,245,255,0.4);color:var(--cyan)}
+
+/* Mode badge */
+#mode-badge{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Orbitron',monospace;font-size:clamp(30px,8vw,80px);color:rgba(0,245,255,0.08);pointer-events:none;z-index:10;letter-spacing:0.2em;font-weight:900;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity 0.5s}
+#mode-badge.show{opacity:1}
+
+@media(max-width:640px){
+  .hud-tr{display:none}
+  #info-panel .info-stats-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+
+<!-- Scanlines -->
+<div id="scanlines"></div>
+
+<!-- Warp flash -->
+<div id="warp"></div>
+
+<!-- Main canvas -->
+<canvas id="cv"></canvas>
+
+<!-- Crosshair -->
+<div id="xhair">
+  <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle class="xh" cx="20" cy="20" r="8" stroke="rgba(0,245,255,0.8)" stroke-width="1"/>
+    <line class="xh" x1="20" y1="0" x2="20" y2="10" stroke="rgba(0,245,255,0.8)" stroke-width="1"/>
+    <line class="xh" x1="20" y1="30" x2="20" y2="40" stroke="rgba(0,245,255,0.8)" stroke-width="1"/>
+    <line class="xh" x1="0" y1="20" x2="10" y2="20" stroke="rgba(0,245,255,0.8)" stroke-width="1"/>
+    <line class="xh" x1="30" y1="20" x2="40" y2="20" stroke="rgba(0,245,255,0.8)" stroke-width="1"/>
+  </svg>
+</div>
+
+<!-- Mode badge -->
+<div id="mode-badge">WARP SPEED</div>
+
+<!-- Loading -->
+<div id="loader">
+  <div class="loader-logo">COSMOS INFINITUM</div>
+  <div class="loader-sub">Universal Explorer v3.0</div>
+  <div class="progress-wrap">
+    <div class="progress-bg"><div class="progress-fill" id="pbar"></div></div>
+    <div class="progress-label" id="ptext">Initializing quantum fabric...</div>
+  </div>
+  <button id="enter-btn">ENTER THE COSMOS</button>
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip"></div>
+
+<!-- Notification -->
+<div id="notif"></div>
+
+<!-- Compass -->
+<div id="compass">
+  <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="30" cy="30" r="28" stroke="rgba(0,245,255,0.2)" stroke-width="1"/>
+    <circle cx="30" cy="30" r="20" stroke="rgba(0,245,255,0.1)" stroke-width="1" stroke-dasharray="3 5"/>
+    <polygon points="30,6 33,30 30,28 27,30" fill="rgba(0,245,255,0.7)"/>
+    <polygon points="30,54 33,30 30,32 27,30" fill="rgba(255,0,110,0.5)"/>
+    <text x="30" y="3" text-anchor="middle" fill="rgba(0,245,255,0.6)" font-size="5" font-family="Orbitron">N</text>
+  </svg>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <!-- Top Left: Navigation Data -->
+  <div class="hud-tl">
+    <div class="panel" style="width:260px">
+      <div class="panel-title">Navigation System</div>
+      <div class="data-row"><span class="data-label">Universe</span><span class="data-val" id="hd-universe">Milky Way</span></div>
+      <div class="data-row"><span class="data-label">Region</span><span class="data-val hot" id="hd-region">Orion Arm</span></div>
+      <div class="data-row"><span class="data-label">Position</span><span class="data-val" id="hd-pos">0, 0, 0</span></div>
+      <div class="data-row"><span class="data-label">Distance</span><span class="data-val pink" id="hd-dist">0 ly</span></div>
+      <div class="data-row"><span class="data-label">Time Scale</span><span class="data-val" id="hd-time">1×</span></div>
+    </div>
+  </div>
+
+  <!-- Top Right: Universe Selector + Controls -->
+  <div class="hud-tr" style="display:flex;flex-direction:column;gap:10px">
+    <!-- Controls -->
+    <div class="panel" id="ctrl-panel">
+      <div class="panel-title">Flight Controls</div>
+      <div class="speed-row">
+        <button class="spd-btn on" data-spd="1" onclick="setSpeed(1,this)">1×</button>
+        <button class="spd-btn" data-spd="10" onclick="setSpeed(10,this)">10×</button>
+        <button class="spd-btn" data-spd="100" onclick="setSpeed(100,this)">100×</button>
+        <button class="spd-btn" data-spd="-5" onclick="setSpeed(-5,this)">REV</button>
+      </div>
+      <button class="ctrl-btn on" id="btn-orbits" onclick="toggleFeature('orbits',this)"><span class="ctrl-icon">◉</span>Orbital Paths</button>
+      <button class="ctrl-btn on" id="btn-labels" onclick="toggleFeature('labels',this)"><span class="ctrl-icon">⬡</span>Object Labels</button>
+      <button class="ctrl-btn on" id="btn-nebula" onclick="toggleFeature('nebula',this)"><span class="ctrl-icon">✦</span>Nebula Fields</button>
+      <button class="ctrl-btn" onclick="warpToRandom()"><span class="ctrl-icon">⚡</span>Quantum Jump</button>
+      <button class="ctrl-btn" onclick="resetView()"><span class="ctrl-icon">⟲</span>Reset View</button>
+    </div>
+
+    <!-- Universe Selector -->
+    <div class="panel" id="universe-selector">
+      <div class="panel-title">Known Universes / Galaxies</div>
+      <div id="universe-list"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Left: Minimap -->
+  <div class="hud-bl">
+    <div class="minimap-label">Sector Map</div>
+    <div id="minimap"><canvas id="mm-cv" width="160" height="160"></canvas></div>
+    <div class="panel" style="padding:10px 14px;font-size:10px;letter-spacing:1px;color:rgba(255,255,255,0.4);max-width:160px">
+      DRAG: Rotate &nbsp;|&nbsp; SCROLL: Zoom<br>CLICK: Inspect &nbsp;|&nbsp; DBL: Focus
+    </div>
+  </div>
+
+</div>
+
+<!-- HTML Labels Overlay -->
+<div id="labels-overlay"></div>
+
+<!-- Planet Detail Modal -->
+<div id="planet-modal">
+  <div id="planet-modal-inner">
+    <div class="modal-header">
+      <div class="modal-title-block">
+        <div class="modal-name" id="modal-name">Planet Name</div>
+        <div class="modal-tag" id="modal-tag">Classification</div>
+      </div>
+      <button id="modal-close" onclick="closeModal()">&#x2715;</button>
+    </div>
+    <div class="modal-body">
+      <div id="modal-canvas-wrap">
+        <div class="modal-ring"></div>
+        <div class="modal-ring"></div>
+        <div class="planet-glow-ring"></div>
+        <canvas id="modal-canvas" width="280" height="280"></canvas>
+      </div>
+      <div class="modal-info">
+        <div id="modal-type-badge" class="type-badge planet">PLANET</div>
+        <div>
+          <div class="modal-section-label">Overview</div>
+          <div class="modal-desc" id="modal-desc">Description</div>
+        </div>
+        <div>
+          <div class="modal-section-label">Telemetry</div>
+          <div class="modal-stats" id="modal-stats"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-hint">DBL-CLICK TO FOCUS &middot; ESC TO CLOSE &middot; DRAG &amp; SCROLL TO EXPLORE</div>
+  </div>
+</div>
+
+<!-- Help button -->
+<button id="help-btn">SCROLL: Zoom &nbsp;·&nbsp; LEFT-DRAG: Rotate &nbsp;·&nbsp; RIGHT-DRAG: Pan &nbsp;·&nbsp; CLICK: Inspect &nbsp;·&nbsp; DBL-CLICK: Focus</button>
+
+<script>
+// Close modal when clicking outside the inner panel
+document.getElementById('planet-modal').addEventListener('click', function(e){
+  if(e.target === this) closeModal();
+});
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// COSMOS INFINITUM — Full Universe Explorer
+// ============================================================
+
+const W = () => window.innerWidth, H = () => window.innerHeight;
+let scene, camera, renderer, clock;
+let objects = [], orbits = [], labels = [], nebulaObjects = [];
+let mouse = new THREE.Vector2(), raycaster = new THREE.Raycaster();
+let camTarget = new THREE.Vector3(), camOffset = new THREE.Vector3(0,500,2000);
+let isDragging = false, lastMouse = {x:0,y:0};
+let camPhi = 0.4, camTheta = 0, camRadius = 2500;
+let panX = 0, panY = 0;
+let timeScale = 1, totalTime = 0;
+let showOrbits = true, showLabels = true, showNebula = true;
+let selected = null;
+let currentUniverse = 0;
+let mmCtx;
+let labelCanvas, labelCtx;
+let lerpTarget = null;
+let isLoading = true;
+
+// ============================================================
+// UNIVERSE / GALAXY DATA
+// ============================================================
+
+const UNIVERSES = [
+  {
+    id: 0, name: "Milky Way", color: "#00f5ff", dot: "#00f5ff",
+    type: "Spiral Galaxy", dist: "0 ly", region: "Local Group",
+    desc: "Our home galaxy — a barred spiral 100,000 ly across, home to 400 billion stars. The golden arm of Orion harbors our sun, a modest yellow dwarf.",
+    stats: [{l:"Stars",v:"400 Billion"},{l:"Diameter",v:"100,000 ly"},{l:"Age",v:"13.6 Gyr"},{l:"Type",v:"SBbc"}]
+  },
+  {
+    id: 1, name: "Andromeda", color: "#ff006e", dot: "#ff006e",
+    type: "Spiral Galaxy", dist: "2.537M ly", region: "Local Group",
+    desc: "Our nearest galactic neighbor, on a collision course with the Milky Way in 4.5 billion years. Contains over a trillion stars across its vast spiral arms.",
+    stats: [{l:"Stars",v:"1 Trillion"},{l:"Diameter",v:"220,000 ly"},{l:"Distance",v:"2.5M ly"},{l:"Type",v:"SA(s)b"}]
+  },
+  {
+    id: 2, name: "Triangulum", color: "#39ff14", dot: "#39ff14",
+    type: "Spiral Galaxy", dist: "2.73M ly", region: "Local Group",
+    desc: "The third largest galaxy in the Local Group. A face-on spiral with active star formation regions visible as deep crimson nebulae across its disk.",
+    stats: [{l:"Stars",v:"40 Billion"},{l:"Diameter",v:"60,000 ly"},{l:"Distance",v:"2.73M ly"},{l:"Type",v:"SA(s)cd"}]
+  },
+  {
+    id: 3, name: "Sombrero", color: "#ffd700", dot: "#ffd700",
+    type: "Galaxy — Peculiar", dist: "29.35M ly", region: "Virgo Cluster",
+    desc: "An iconic galaxy with a massive bulge and a brilliant dust lane, resembling a cosmic hat. Houses a supermassive black hole of a billion solar masses.",
+    stats: [{l:"Stars",v:"100 Billion"},{l:"Diameter",v:"50,000 ly"},{l:"Distance",v:"29M ly"},{l:"Black Hole",v:"~1B M☉"}]
+  },
+  {
+    id: 4, name: "Whirlpool", color: "#bf5fff", dot: "#bf5fff",
+    type: "Grand Design Spiral", dist: "23M ly", region: "Canes Venatici",
+    desc: "One of the most photogenic galaxies. Its perfect spiral structure is intensified by a gravitational interaction with companion galaxy NGC 5195.",
+    stats: [{l:"Stars",v:"160 Billion"},{l:"Diameter",v:"76,000 ly"},{l:"Distance",v:"23M ly"},{l:"Type",v:"Sbc"}]
+  },
+  {
+    id: 5, name: "Centaurus A", color: "#ff6600", dot: "#ff6600",
+    type: "Radio Galaxy", dist: "13M ly", region: "Centaurus",
+    desc: "A peculiar elliptical galaxy with a dramatic dark dust lane. Its active galactic nucleus fires twin relativistic jets millions of light-years into space.",
+    stats: [{l:"Stars",v:"100 Billion"},{l:"Diameter",v:"97,000 ly"},{l:"Distance",v:"13M ly"},{l:"Jet Length",v:"13,000 ly"}]
+  }
+];
+
+// Solar System objects per universe
+const SOLAR_SYSTEMS = {
+  0: [ // Milky Way — Our Solar System
+    {
+      name:"Sol", type:"star", color:0xfff5c0, emissive:0xffaa00, radius:130, pos:[0,0,0],
+      orbit:0, speed:0, rot:0.0005,
+      desc:"Our sun — a G-type main sequence star 4.6 billion years old. Its corona shimmers at 1-3 million K, sculpted by magnetic field lines.",
+      stats:[{l:"Class",v:"G2V"},{l:"Mass",v:"1.99×10³⁰ kg"},{l:"Radius",v:"696,340 km"},{l:"Temp",v:"5,778 K"}]
+    },
+    {name:"Mercury",type:"planet",color:0x9c8b6b,emissive:0x3a2e1e,radius:14,orbit:280,speed:0.0048,rot:0.002,desc:"Scorched world of iron and silicate. No atmosphere, cratered by 4 billion years of impacts. Surface temps swing 600°C between day and night.",stats:[{l:"Orbit",v:"88 days"},{l:"Radius",v:"2,440 km"},{l:"Temp",v:"430 K"},{l:"Moons",v:"0"}]},
+    {name:"Venus",type:"planet",color:0xffc649,emissive:0x8b4400,radius:21,orbit:370,speed:0.003,rot:-0.001,desc:"Hell in the solar system. 90 atm surface pressure, 470°C surface. Runaway greenhouse effect consumed an ocean-bearing world.",stats:[{l:"Orbit",v:"225 days"},{l:"Radius",v:"6,052 km"},{l:"Temp",v:"735 K"},{l:"Atm",v:"96.5% CO₂"}]},
+    {name:"Earth",type:"planet",color:0x4a90e2,emissive:0x001a33,radius:24,orbit:470,speed:0.0023,rot:0.018,desc:"The pale blue dot. 71% ocean, tectonic plates, a protective magnetosphere, and the only confirmed biosphere in the cosmos. So far.",stats:[{l:"Orbit",v:"365 days"},{l:"Radius",v:"6,371 km"},{l:"Temp",v:"288 K"},{l:"Moons",v:"1"}]},
+    {name:"Mars",type:"planet",color:0xcd5c5c,emissive:0x4a0000,radius:18,orbit:580,speed:0.0019,rot:0.017,desc:"The red world. Olympus Mons — tallest volcano in the solar system. Ancient riverbeds hint at warm, wet periods. Terraforming underway.",stats:[{l:"Orbit",v:"687 days"},{l:"Radius",v:"3,390 km"},{l:"Temp",v:"210 K"},{l:"Moons",v:"2"}]},
+    {name:"Jupiter",type:"planet",color:0xc88b3a,emissive:0x3d2000,radius:60,orbit:780,speed:0.0013,rot:0.04,desc:"King of planets — a gas giant with a storm (Great Red Spot) that has raged for 350+ years. Its gravity shields Earth from cometary bombardment.",stats:[{l:"Orbit",v:"12 years"},{l:"Radius",v:"71,492 km"},{l:"Temp",v:"165 K"},{l:"Moons",v:"95"}]},
+    {name:"Saturn",type:"ringed",color:0xdaa55a,emissive:0x3a2800,radius:55,orbit:990,speed:0.0010,rot:0.036,ringInner:70,ringOuter:130,desc:"Lord of the rings. Its iconic ring system is made of ice and rock, 282,000 km wide but only 10 meters thick in places. Titan harbors methane lakes.",stats:[{l:"Orbit",v:"29 years"},{l:"Radius",v:"58,232 km"},{l:"Temp",v:"134 K"},{l:"Moons",v:"146"}]},
+    {name:"Uranus",type:"planet",color:0x4fd0e7,emissive:0x00272b,radius:36,orbit:1200,speed:0.0007,rot:-0.02,desc:"The tilted ice giant, rotating on its side — likely knocked by an ancient collision. Dark, icy, and deeply mysterious. Faint rings detected in 1977.",stats:[{l:"Orbit",v:"84 years"},{l:"Radius",v:"25,362 km"},{l:"Temp",v:"76 K"},{l:"Moons",v:"28"}]},
+    {name:"Neptune",type:"planet",color:0x3f54ba,emissive:0x000820,radius:34,orbit:1400,speed:0.0005,rot:0.022,desc:"Windiest planet — supersonic storms at 2,100 km/h. Triton orbits in retrograde, captured from the Kuiper Belt, slowly spiraling to its doom.",stats:[{l:"Orbit",v:"165 years"},{l:"Radius",v:"24,622 km"},{l:"Temp",v:"72 K"},{l:"Moons",v:"16"}]},
+    {name:"Pluto",type:"dwarf",color:0xa08060,emissive:0x1a0f00,radius:9,orbit:1650,speed:0.0003,rot:0.008,desc:"Not a planet — a dwarf world of ice and rock with a heart-shaped nitrogen ice plain. New Horizons revealed mountains, haze, and surprising complexity.",stats:[{l:"Orbit",v:"248 years"},{l:"Radius",v:"1,188 km"},{l:"Temp",v:"44 K"},{l:"Moons",v:"5"}]}
+  ],
+  1: [ // Andromeda — alien system
+    {name:"Alpha Andromidae",type:"star",color:0xffe0e0,emissive:0xff3300,radius:150,pos:[0,0,0],orbit:0,speed:0,rot:0.0003,desc:"A massive red supergiant nearing the end of its life. Its surface temperature of 3,500 K creates the characteristic crimson glow visible across parsecs.",stats:[{l:"Class",v:"M2Ia"},{l:"Mass",v:"12 M☉"},{l:"Radius",v:"~1,200 R☉"},{l:"Temp",v:"3,500 K"}]},
+    {name:"Vortex Prime",type:"planet",color:0x8855ff,emissive:0x2200aa,radius:40,orbit:350,speed:0.0025,rot:0.03,desc:"A violet gas giant with an atmosphere of crystalline ammonia and methane. Electrical storms visible from orbit paint the sky in purple and gold.",stats:[{l:"Orbit",v:"180 days"},{l:"Radius",v:"52,000 km"},{l:"Temp",v:"280 K"},{l:"Moons",v:"43"}]},
+    {name:"Crystalis",type:"planet",color:0x00ffaa,emissive:0x003322,radius:22,orbit:520,speed:0.0018,rot:0.025,desc:"An ocean world with a frozen silicate crust. Hydrothermal vents beneath the ice feed vast ecosystems of chemosynthetic organisms glowing faint green.",stats:[{l:"Orbit",v:"310 days"},{l:"Radius",v:"7,200 km"},{l:"Temp",v:"260 K"},{l:"Moons",v:"3"}]},
+    {name:"Ember",type:"planet",color:0xff4400,emissive:0x660000,radius:16,orbit:700,speed:0.0012,rot:0.014,desc:"A volcanic hell-world with tectonic activity 40× Earth's. Lava oceans span entire continents. The atmosphere glows orange with suspended particulates.",stats:[{l:"Orbit",v:"520 days"},{l:"Radius",v:"4,800 km"},{l:"Temp",v:"900 K"},{l:"Moons",v:"1"}]},
+    {name:"Shade",type:"ringed",color:0x334466,emissive:0x000520,radius:45,orbit:950,speed:0.0008,rot:0.02,ringInner:58,ringOuter:110,desc:"A cold gas giant whose rings are composed of dark carbon compounds, making them nearly invisible until edge-on. Hosts a subsurface ocean on Shade-IV.",stats:[{l:"Orbit",v:"8 years"},{l:"Radius",v:"60,000 km"},{l:"Temp",v:"90 K"},{l:"Moons",v:"67"}]}
+  ],
+  2: [ // Triangulum
+    {name:"Tri Sol",type:"star",color:0xfff8cc,emissive:0xffcc00,radius:115,pos:[0,0,0],orbit:0,speed:0,rot:0.0006,desc:"A solar-type star in the Triangulum Galaxy's outer arm. Its spectrum shows unusual heavy-metal abundances suggesting a turbulent formation history.",stats:[{l:"Class",v:"G5V"},{l:"Mass",v:"0.95 M☉"},{l:"Radius",v:"0.9 R☉"},{l:"Temp",v:"5,500 K"}]},
+    {name:"Verdant",type:"planet",color:0x22aa44,emissive:0x003300,radius:27,orbit:420,speed:0.0021,rot:0.019,desc:"A lush super-Earth with three moons and a rich nitrogen-oxygen atmosphere. Continent-sized forests detected in infrared. A candidate for life.",stats:[{l:"Orbit",v:"290 days"},{l:"Radius",v:"8,400 km"},{l:"Temp",v:"295 K"},{l:"Moons",v:"3"}]},
+    {name:"Titan Belt",type:"planet",color:0xaa8855,emissive:0x221100,radius:70,orbit:650,speed:0.0014,rot:0.035,desc:"A gas ultra-giant, three times Jupiter's mass. Its equatorial wind bands reach 8,000 km/h. An unknown artificial structure orbits at its L4 point.",stats:[{l:"Orbit",v:"7 years"},{l:"Radius",v:"120,000 km"},{l:"Temp",v:"180 K"},{l:"Moons",v:"112"}]},
+    {name:"Glacius",type:"ringed",color:0xaaddff,emissive:0x001122,radius:30,orbit:900,speed:0.0009,rot:0.015,ringInner:40,ringOuter:90,desc:"A pale ice giant with rings of pure water ice, shimmering white. Its magnetic poles precess rapidly, creating auroral displays that circle the planet.",stats:[{l:"Orbit",v:"22 years"},{l:"Radius",v:"22,000 km"},{l:"Temp",v:"60 K"},{l:"Moons",v:"22"}]}
+  ],
+  3: [ // Sombrero
+    {name:"Soma Core",type:"blackhole",color:0x330055,emissive:0x990000,radius:0,orbit:0,speed:0,rot:0.0001,desc:"A supermassive black hole of 1 billion solar masses, the engine of the Sombrero Galaxy. An accretion disk of superheated gas blazes at 10 million K.",stats:[{l:"Mass",v:"1 Billion M☉"},{l:"Schwarzschild R",v:"3 billion km"},{l:"Temp",v:"10M K"},{l:"Rotation",v:"~0.9c"}]},
+    {name:"Tidal Lock I",type:"planet",color:0xff8800,emissive:0x551100,radius:30,orbit:400,speed:0.0015,rot:0.01,desc:"Tidally locked to its star. The day side is scorched at 1,400 K; the night side is frozen at 90 K. Supersonic winds scream along the terminator.",stats:[{l:"Orbit",v:"220 days"},{l:"Radius",v:"9,500 km"},{l:"Day Temp",v:"1,400 K"},{l:"Night Temp",v:"90 K"}]},
+    {name:"Iron World",type:"planet",color:0x775533,emissive:0x220000,radius:20,orbit:620,speed:0.0011,rot:0.022,desc:"A super-Earth with 90% iron composition. Gravity is 4× Earth's. The dense core generates a magnetic field 100× stronger than Earth's.",stats:[{l:"Orbit",v:"480 days"},{l:"Density",v:"11.5 g/cm³"},{l:"Gravity",v:"4 g"},{l:"Field",v:"100× Earth"}]},
+    {name:"Nebula Born",type:"ringed",color:0xff44aa,emissive:0x440022,radius:50,orbit:860,speed:0.0007,rot:0.018,ringInner:65,ringOuter:130,desc:"A gas giant born from the dense molecular cloud that created the Sombrero's star nursery. Its rings contain amino acid compounds.",stats:[{l:"Orbit",v:"15 years"},{l:"Radius",v:"71,000 km"},{l:"Temp",v:"145 K"},{l:"Rings",v:"Amino acids"}]}
+  ],
+  4: [ // Whirlpool
+    {name:"Spiral Core",type:"star",color:0xffeebb,emissive:0xff9900,radius:120,pos:[0,0,0],orbit:0,speed:0,rot:0.0005,desc:"A binary star system at the center of this Whirlpool system. The two stars orbit each other every 47 days, their combined radiation sculpting nearby planetary atmospheres.",stats:[{l:"Class",v:"F5V + K2V"},{l:"Period",v:"47 days"},{l:"Sep",v:"0.6 AU"},{l:"Combined L",v:"2.4 L☉"}]},
+    {name:"Twin Born",type:"planet",color:0x66bbff,emissive:0x001133,radius:24,orbit:390,speed:0.0022,rot:0.02,desc:"A world shaped by two suns. Its sky shows dual shadows, day is twice as bright as Earth's, and its eccentric orbit creates extreme seasons.",stats:[{l:"Orbit",v:"270 days"},{l:"Radius",v:"7,800 km"},{l:"Temp",v:"310 K"},{l:"Seasons",v:"Extreme"}]},
+    {name:"Darkside",type:"planet",color:0x223344,emissive:0x000510,radius:19,orbit:560,speed:0.0016,rot:0.014,desc:"A rogue dwarf captured into orbit. Its core is still warm from formation, creating a thin atmosphere of nitrogen and trace noble gases.",stats:[{l:"Orbit",v:"415 days"},{l:"Radius",v:"5,400 km"},{l:"Temp",v:"220 K"},{l:"Origin",v:"Captured"}]},
+    {name:"Mandala",type:"ringed",color:0xffaa22,emissive:0x331100,radius:65,orbit:820,speed:0.0009,rot:0.03,ringInner:80,ringOuter:155,desc:"A gas giant with five distinct ring systems. Each ring has a unique composition: ice, silicate, iron oxide, carbon, and mysterious crystalline particles.",stats:[{l:"Orbit",v:"18 years"},{l:"Radius",v:"88,000 km"},{l:"Rings",v:"5 distinct"},{l:"Temp",v:"155 K"}]},
+    {name:"Void Pocket",type:"planet",color:0x111133,emissive:0x000011,radius:38,orbit:1100,speed:0.0006,rot:0.01,desc:"A dark super-Neptune shrouded in black organic hazes. Radar altimetry reveals a surface topography of alien regularity — vast geometric formations.",stats:[{l:"Orbit",v:"38 years"},{l:"Radius",v:"28,000 km"},{l:"Temp",v:"55 K"},{l:"Surface",v:"Geometric"}]}
+  ],
+  5: [ // Centaurus A
+    {name:"AGN Core",type:"blackhole",color:0x220033,emissive:0xff0055,radius:0,orbit:0,speed:0,rot:0.0002,desc:"An active galactic nucleus — a black hole of 55 million solar masses actively feeding from its accretion disk, firing relativistic jets 13,000 light-years into the intergalactic medium.",stats:[{l:"Mass",v:"55M M☉"},{l:"Jet Speed",v:"~0.5c"},{l:"Jet Length",v:"13,000 ly"},{l:"Luminosity",v:"10⁴⁴ erg/s"}]},
+    {name:"Radiant I",type:"planet",color:0xff6633,emissive:0x441100,radius:28,orbit:380,speed:0.002,rot:0.018,desc:"Exposed to intense X-ray and gamma radiation from the galactic nucleus. A thick lead-silicate crust provides its surface with bizarre shielding properties.",stats:[{l:"Orbit",v:"240 days"},{l:"Radius",v:"8,900 km"},{l:"Radiation",v:"Extreme"},{l:"Crust",v:"Lead-silicate"}]},
+    {name:"Sanctuary",type:"planet",color:0x44aa88,emissive:0x001100,radius:23,orbit:580,speed:0.0015,rot:0.022,desc:"Protected in the shadow of a massive moon, this world's radiation is manageable. Complex chemistry in its oceans hints at prebiotic conditions.",stats:[{l:"Orbit",v:"390 days"},{l:"Radius",v:"7,100 km"},{l:"Shield",v:"Moon shadow"},{l:"Ocean",v:"Prebiotic"}]},
+    {name:"Jet Rider",type:"ringed",color:0xee3399,emissive:0x550022,radius:45,orbit:780,speed:0.001,rot:0.025,ringInner:60,ringOuter:120,desc:"A gas giant whose ring plane aligns with the AGN jet. The rings are constantly bombarded with exotic high-energy particles, creating a permanent aurora.",stats:[{l:"Orbit",v:"12 years"},{l:"Radius",v:"62,000 km"},{l:"Ring Aurora",v:"Permanent"},{l:"Temp",v:"140 K"}]}
+  ]
+};
+
+// ============================================================
+// INIT
+// ============================================================
+
+function init() {
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x000000, 0.000008);
+  clock = new THREE.Clock();
+
+  camera = new THREE.PerspectiveCamera(60, W()/H(), 0.5, 500000);
+  camera.position.set(0, 800, 2500);
+
+  renderer = new THREE.WebGLRenderer({canvas: document.getElementById('cv'), antialias:true, alpha:true});
+  renderer.setSize(W(), H());
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+
+  // Label canvas
+  labelCanvas = document.createElement('canvas');
+  labelCtx = labelCanvas.getContext('2d');
+
+  // Minimap
+  mmCtx = document.getElementById('mm-cv').getContext('2d');
+
+  loadProgress(10, 'Generating star field...');
+  setTimeout(() => {
+    buildStarField();
+    loadProgress(30, 'Sculpting nebulae...');
+    setTimeout(() => {
+      buildNebulae();
+      loadProgress(55, 'Constructing solar system...');
+      setTimeout(() => {
+        buildUniverse(0);
+        buildDistantGalaxies();
+        loadProgress(80, 'Calibrating warp drives...');
+        setTimeout(() => {
+          buildUniverseList();
+          setupEvents();
+          loadProgress(100, 'Reality initialized.');
+          setTimeout(() => {
+            document.getElementById('enter-btn').classList.add('show');
+          }, 400);
+        }, 300);
+      }, 300);
+    }, 200);
+  }, 200);
+}
+
+// ============================================================
+// STAR FIELD
+// ============================================================
+
+function buildStarField() {
+  const geo = new THREE.BufferGeometry();
+  const N = 150000;
+  const pos = new Float32Array(N*3), col = new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    const th = Math.random()*Math.PI*2, ph = Math.acos(Math.random()*2-1);
+    const r = 15000 + Math.random()*60000;
+    pos[i*3] = r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1] = r*Math.sin(ph)*Math.sin(th);
+    pos[i*3+2] = r*Math.cos(ph);
+    const t = Math.random();
+    if(t<0.25){col[i*3]=0.6;col[i*3+1]=0.75;col[i*3+2]=1;}
+    else if(t<0.55){col[i*3]=1;col[i*3+1]=1;col[i*3+2]=0.95;}
+    else if(t<0.8){col[i*3]=1;col[i*3+1]=0.9;col[i*3+2]=0.6;}
+    else{col[i*3]=1;col[i*3+1]=0.4;col[i*3+2]=0.2;}
+  }
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const mat = new THREE.PointsMaterial({size:1.4,vertexColors:true,transparent:true,opacity:0.9,sizeAttenuation:true});
+  scene.add(new THREE.Points(geo,mat));
+}
+
+// ============================================================
+// NEBULAE
+// ============================================================
+
+function buildNebulae() {
+  const nebData = [
+    {p:[8000,3000,-5000],c:0xff00aa,s:4500,o:0.07},
+    {p:[-6000,-2000,6000],c:0x00aaff,s:3800,o:0.06},
+    {p:[3000,5000,7000],c:0xff6600,s:3000,o:0.05},
+    {p:[-9000,4000,-3000],c:0x55ff44,s:5000,o:0.05},
+    {p:[12000,-5000,2000],c:0x8800ff,s:4000,o:0.07},
+    {p:[-4000,-6000,-7000],c:0x00ffcc,s:3500,o:0.06}
+  ];
+  nebData.forEach(n=>{
+    const g = new THREE.SphereGeometry(n.s,32,32);
+    const m = new THREE.MeshBasicMaterial({color:n.c,transparent:true,opacity:n.o,side:THREE.BackSide});
+    const mesh = new THREE.Mesh(g,m);
+    mesh.position.set(...n.p);
+    scene.add(mesh);
+    nebulaObjects.push(mesh);
+
+    // Inner glow layer
+    const g2 = new THREE.SphereGeometry(n.s*0.5,32,32);
+    const m2 = new THREE.MeshBasicMaterial({color:n.c,transparent:true,opacity:n.o*0.8,side:THREE.BackSide});
+    const mesh2 = new THREE.Mesh(g2,m2);
+    mesh2.position.set(...n.p);
+    scene.add(mesh2);
+    nebulaObjects.push(mesh2);
+
+    // Particle cloud
+    const pGeo = new THREE.BufferGeometry();
+    const pN=3000, pPos=new Float32Array(pN*3);
+    for(let i=0;i<pN;i++){
+      const th=Math.random()*Math.PI*2, ph=Math.acos(Math.random()*2-1);
+      const r=Math.random()*n.s*0.8;
+      pPos[i*3]=n.p[0]+r*Math.sin(ph)*Math.cos(th);
+      pPos[i*3+1]=n.p[1]+r*Math.sin(ph)*Math.sin(th);
+      pPos[i*3+2]=n.p[2]+r*Math.cos(ph);
+    }
+    pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+    const pMat = new THREE.PointsMaterial({color:n.c,size:6,transparent:true,opacity:0.3,sizeAttenuation:true});
+    const pts = new THREE.Points(pGeo,pMat);
+    scene.add(pts);
+    nebulaObjects.push(pts);
+  });
+}
+
+// ============================================================
+// DISTANT GALAXIES
+// ============================================================
+
+function buildDistantGalaxies() {
+  for(let g=0;g<12;g++){
+    const geoG = new THREE.BufferGeometry();
+    const gN = 15000;
+    const gPos = new Float32Array(gN*3), gCol = new Float32Array(gN*3);
+    const base = new THREE.Vector3((Math.random()-0.5)*120000,(Math.random()-0.5)*50000,(Math.random()-0.5)*120000);
+    const hue = Math.random();
+    for(let i=0;i<gN;i++){
+      const ang = Math.random()*Math.PI*2 + (i/gN)*Math.PI*6;
+      const r = Math.pow(Math.random(),0.5)*2500;
+      const h = (Math.random()-0.5)*200;
+      gPos[i*3]=base.x+Math.cos(ang)*r;
+      gPos[i*3+1]=base.y+h;
+      gPos[i*3+2]=base.z+Math.sin(ang)*r;
+      const c = new THREE.Color().setHSL(hue+Math.random()*0.2,0.7,0.5+Math.random()*0.3);
+      gCol[i*3]=c.r;gCol[i*3+1]=c.g;gCol[i*3+2]=c.b;
+    }
+    geoG.setAttribute('position',new THREE.BufferAttribute(gPos,3));
+    geoG.setAttribute('color',new THREE.BufferAttribute(gCol,3));
+    const gMat = new THREE.PointsMaterial({size:2,vertexColors:true,transparent:true,opacity:0.55,sizeAttenuation:true});
+    scene.add(new THREE.Points(geoG,gMat));
+  }
+}
+
+// ============================================================
+// BUILD SOLAR SYSTEM
+// ============================================================
+
+function buildUniverse(id) {
+  // Clear old
+  objects.forEach(o=>{if(o.mesh)scene.remove(o.mesh);if(o.orbitLine)scene.remove(o.orbitLine);if(o.ring)scene.remove(o.ring);if(o.glow)scene.remove(o.glow)});
+  // Clear HTML labels
+  document.getElementById('labels-overlay').innerHTML='';
+  objects=[];
+  labels=[];
+  orbits=[];
+
+  const data = SOLAR_SYSTEMS[id] || SOLAR_SYSTEMS[0];
+  data.forEach((d,i)=>{
+    let mesh;
+    if(d.type==='blackhole'){
+      mesh = buildBlackHole();
+    } else {
+      const geo = new THREE.SphereGeometry(d.radius||20,48,48);
+      const mat = new THREE.MeshPhongMaterial({color:d.color,emissive:d.emissive,emissiveIntensity:0.35,shininess:d.type==='star'?10:60});
+      mesh = new THREE.Mesh(geo,mat);
+    }
+
+    // Set initial position
+    const a = (Math.PI*2*i)/data.length;
+    if(d.orbit>0){
+      mesh.position.set(Math.cos(a)*d.orbit,0,Math.sin(a)*d.orbit);
+    }
+    scene.add(mesh);
+
+    // Star light
+    if(d.type==='star'){
+      const pl = new THREE.PointLight(0xfffae0,2.5,8000);
+      mesh.add(pl);
+      addGlow(mesh,d.color,d.radius*1.4,0.35);
+      addAtmosphere(mesh,d.color,d.radius*1.7,0.12);
+    }
+
+    // Ring planet
+    let ring = null;
+    if(d.type==='ringed'){
+      ring = buildRings(d.ringInner,d.ringOuter,d.color);
+      mesh.add(ring);
+    }
+
+    // Planet glow
+    if(d.type==='planet'||d.type==='ringed'||d.type==='dwarf'){
+      addGlow(mesh,d.color,d.radius*1.15,0.2);
+    }
+
+    // Orbit line
+    let orbitLine = null;
+    if(d.orbit>0){
+      orbitLine = buildOrbitLine(d.orbit,d.color);
+      scene.add(orbitLine);
+      orbits.push(orbitLine);
+    }
+
+    // HTML Label
+    const label = buildLabel(d.name,d.color);
+    labels.push({div:label,mesh:mesh,offset:d.radius+10});
+
+    objects.push({mesh,orbitLine,ring,type:d.type,name:d.name,desc:d.desc,stats:d.stats,
+      orbit:d.orbit,speed:d.speed,rot:d.rot,angle:a,
+      color:d.color,emissive:d.emissive,radius:d.radius,
+      ringInner:d.ringInner,ringOuter:d.ringOuter});
+  });
+
+  // Asteroid belt
+  if(id===0) buildAsteroidBelt(640,720,6000);
+
+  // Update HUD
+  document.getElementById('hd-universe').textContent=UNIVERSES[id].name;
+  document.getElementById('hd-region').textContent=UNIVERSES[id].region;
+  currentUniverse = id;
+  updateUniverseList();
+}
+
+function buildBlackHole(){
+  const group = new THREE.Group();
+  // Accretion disk
+  const diskGeo = new THREE.TorusGeometry(60,30,2,128);
+  const diskMat = new THREE.MeshBasicMaterial({color:0xff6600,transparent:true,opacity:0.8,side:THREE.DoubleSide});
+  const disk = new THREE.Mesh(diskGeo,diskMat);
+  disk.rotation.x=Math.PI/2+0.3;
+  group.add(disk);
+  // Inner glow disk
+  const ig = new THREE.TorusGeometry(40,15,2,128);
+  const im = new THREE.MeshBasicMaterial({color:0xffaa00,transparent:true,opacity:0.9,side:THREE.DoubleSide});
+  const inner = new THREE.Mesh(ig,im);
+  inner.rotation.x=Math.PI/2+0.3;
+  group.add(inner);
+  // Dark sphere
+  const sg = new THREE.SphereGeometry(25,32,32);
+  const sm = new THREE.MeshBasicMaterial({color:0x000000});
+  group.add(new THREE.Mesh(sg,sm));
+  // Outer glow
+  const og = new THREE.SphereGeometry(80,32,32);
+  const om = new THREE.MeshBasicMaterial({color:0x440033,transparent:true,opacity:0.15,side:THREE.BackSide});
+  group.add(new THREE.Mesh(og,om));
+  group._isGroup=true;
+  group._radius=80;
+  return group;
+}
+
+function buildRings(inner,outer,color){
+  const geo = new THREE.RingGeometry(inner,outer,128);
+  const mat = new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+  const ring = new THREE.Mesh(geo,mat);
+  ring.rotation.x=Math.PI/2;
+  // Second ring band
+  const geo2 = new THREE.RingGeometry(inner*0.92,inner,128);
+  const mat2 = new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.3,side:THREE.DoubleSide});
+  const ring2 = new THREE.Mesh(geo2,mat2);
+  ring2.rotation.x=Math.PI/2;
+  const g = new THREE.Group();
+  g.add(ring);g.add(ring2);
+  return g;
+}
+
+function buildOrbitLine(radius,color){
+  const pts=[];
+  for(let i=0;i<=256;i++){
+    const a=(i/256)*Math.PI*2;
+    pts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({color:color,transparent:true,opacity:0.2});
+  return new THREE.Line(geo,mat);
+}
+
+function buildLabel(name,color){
+  // HTML label — no Three.js sprite needed
+  const div = document.createElement('div');
+  div.className = 'planet-label';
+  div.textContent = name;
+  const hex = '#' + new THREE.Color(color).getHexString();
+  div.style.color = hex;
+  document.getElementById('labels-overlay').appendChild(div);
+  return div;
+}
+
+function addGlow(parent,color,radius,opacity){
+  const geo=new THREE.SphereGeometry(radius,32,32);
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{c:{value:new THREE.Color(color)},o:{value:opacity}},
+    vertexShader:`varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`uniform vec3 c;uniform float o;varying vec3 vN;void main(){float i=pow(0.7-dot(vN,vec3(0,0,1)),2.0);gl_FragColor=vec4(c,o)*i;}`,
+    side:THREE.BackSide,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false
+  });
+  parent.add(new THREE.Mesh(geo,mat));
+}
+
+function addAtmosphere(parent,color,radius,opacity){
+  const geo=new THREE.SphereGeometry(radius,32,32);
+  const mat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:opacity,side:THREE.BackSide});
+  parent.add(new THREE.Mesh(geo,mat));
+}
+
+function buildAsteroidBelt(r1,r2,n){
+  const geo=new THREE.BufferGeometry();
+  const pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    const r=r1+Math.random()*(r2-r1);
+    pos[i*3]=Math.cos(a)*r;
+    pos[i*3+1]=(Math.random()-0.5)*50;
+    pos[i*3+2]=Math.sin(a)*r;
+  }
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.PointsMaterial({color:0x776655,size:1.5,transparent:true,opacity:0.6});
+  scene.add(new THREE.Points(geo,mat));
+}
+
+// ============================================================
+// UNIVERSE LIST
+// ============================================================
+
+function buildUniverseList(){
+  const el=document.getElementById('universe-list');
+  el.innerHTML='';
+  UNIVERSES.forEach((u,i)=>{
+    const div=document.createElement('div');
+    div.className='universe-item'+(i===0?' active':'');
+    div.innerHTML=`<div class="uni-dot" style="background:${u.color}"></div><div><div class="uni-name">${u.name}</div><div class="uni-type">${u.type}</div></div><div class="uni-dist">${u.dist}</div>`;
+    div.addEventListener('click',()=>{
+      closeModal();
+      buildUniverse(i);
+      notify(`Warp to ${u.name}...`);
+      document.getElementById('warp').classList.add('active');
+      setTimeout(()=>document.getElementById('warp').classList.remove('active'),800);
+      camRadius=2500;camPhi=0.4;camTheta=0;panX=0;panY=0;
+    });
+    el.appendChild(div);
+  });
+}
+
+function updateUniverseList(){
+  document.querySelectorAll('.universe-item').forEach((el,i)=>{
+    el.classList.toggle('active',i===currentUniverse);
+  });
+}
+
+// ============================================================
+// EVENTS
+// ============================================================
+
+function setupEvents(){
+  const cv=document.getElementById('cv');
+
+  // Mouse
+  cv.addEventListener('mousedown',e=>{isDragging=true;lastMouse={x:e.clientX,y:e.clientY}});
+  cv.addEventListener('mouseup',()=>isDragging=false);
+  cv.addEventListener('mousemove',e=>{
+    if(isDragging){
+      const dx=e.clientX-lastMouse.x, dy=e.clientY-lastMouse.y;
+      if(e.buttons===1){camTheta-=dx*0.006;camPhi-=dy*0.006;camPhi=Math.max(0.05,Math.min(Math.PI-0.05,camPhi));}
+      else if(e.buttons===2){panX-=dx*camRadius*0.001;panY+=dy*camRadius*0.001;}
+      lastMouse={x:e.clientX,y:e.clientY};
+    }
+    // Raycaster hover
+    mouse.x=(e.clientX/W())*2-1; mouse.y=-(e.clientY/H())*2+1;
+    checkHover(e.clientX,e.clientY);
+    // Cursor
+    document.getElementById('cursor').style.left=e.clientX+'px';
+    document.getElementById('cursor').style.top=e.clientY+'px';
+    document.getElementById('cursor-dot').style.left=e.clientX+'px';
+    document.getElementById('cursor-dot').style.top=e.clientY+'px';
+  });
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    camRadius*=e.deltaY>0?1.1:0.9;
+    camRadius=Math.max(150,Math.min(20000,camRadius));
+  },{passive:false});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('click',e=>{if(!isDragging)handleClick(e)});
+  cv.addEventListener('dblclick',e=>{if(selected)focusObject(selected)});
+
+  // Keyboard
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'){e.preventDefault();timeScale=timeScale===0?1:0;notify(timeScale===0?'TIME FROZEN':'TIME RESUMED')}
+    if(e.code==='KeyW')camRadius*=0.9;
+    if(e.code==='KeyS')camRadius*=1.1;
+    if(e.code==='KeyR')resetView();
+    if(e.code==='Escape'){closeModal();selected=null;document.getElementById('xhair').classList.remove('lock');}
+  });
+
+  // Resize
+  window.addEventListener('resize',()=>{
+    camera.aspect=W()/H();camera.updateProjectionMatrix();
+    renderer.setSize(W(),H());
+  });
+}
+
+function checkHover(mx,my){
+  raycaster.setFromCamera(mouse,camera);
+  const meshes=objects.filter(o=>o.mesh).map(o=>o.mesh._isGroup?o.mesh.children[2]:o.mesh);
+  const hits=raycaster.intersectObjects(meshes);
+  if(hits.length){
+    const idx=meshes.indexOf(hits[0].object);
+    if(idx>=0){
+      const obj=objects[idx];
+      document.getElementById('tooltip').textContent=obj.name;
+      document.getElementById('tooltip').style.left=(mx+14)+'px';
+      document.getElementById('tooltip').style.top=(my-6)+'px';
+      document.getElementById('tooltip').classList.add('show');
+      document.getElementById('cursor').classList.add('hover');
+      return;
+    }
+  }
+  document.getElementById('tooltip').classList.remove('show');
+  document.getElementById('cursor').classList.remove('hover');
+}
+
+function handleClick(e){
+  raycaster.setFromCamera(mouse,camera);
+  const meshes=objects.map(o=>o.mesh._isGroup?o.mesh.children[2]:o.mesh);
+  const hits=raycaster.intersectObjects(meshes);
+  if(hits.length){
+    const idx=meshes.indexOf(hits[0].object);
+    if(idx>=0) selectObject(objects[idx]);
+  } else {
+    closeModal();selected=null;document.getElementById('xhair').classList.remove('lock');
+  }
+}
+
+// ============================================================
+// PLANET DETAIL MODAL with 3D preview
+// ============================================================
+
+let modalRenderer=null, modalScene=null, modalCamera=null, modalPlanetMesh=null, modalAnimId=null;
+let modalClock=null;
+
+function openModal(obj){
+  selected = obj;
+  document.getElementById('xhair').classList.add('lock');
+
+  // Populate text
+  document.getElementById('modal-name').textContent = obj.name;
+  document.getElementById('modal-tag').textContent = obj.type.toUpperCase() + ' · ' + UNIVERSES[currentUniverse].name;
+  document.getElementById('modal-desc').textContent = obj.desc;
+
+  const badge = document.getElementById('modal-type-badge');
+  badge.className = 'type-badge ' + obj.type;
+  const typeLabels = {star:'★ STELLAR BODY',planet:'◉ PLANET',ringed:'⊕ RINGED PLANET',blackhole:'◈ BLACK HOLE',dwarf:'· DWARF PLANET'};
+  badge.textContent = typeLabels[obj.type] || obj.type.toUpperCase();
+
+  const sg = document.getElementById('modal-stats');
+  sg.innerHTML = (obj.stats||[]).map(s=>`<div class="modal-stat"><div class="sl">${s.l}</div><div class="sv">${s.v}</div></div>`).join('');
+
+  // Setup 3D preview canvas
+  setup3DPreview(obj);
+
+  document.getElementById('planet-modal').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('planet-modal').classList.remove('open');
+  selected = null;
+  document.getElementById('xhair').classList.remove('lock');
+  // Stop modal render loop
+  if(modalAnimId){cancelAnimationFrame(modalAnimId);modalAnimId=null;}
+  if(modalRenderer){modalRenderer.dispose();modalRenderer=null;}
+}
+
+function setup3DPreview(obj){
+  if(modalAnimId){cancelAnimationFrame(modalAnimId);modalAnimId=null;}
+  if(modalRenderer){modalRenderer.dispose();modalRenderer=null;}
+
+  const canvas = document.getElementById('modal-canvas');
+  const wrap = document.getElementById('modal-canvas-wrap');
+  const W = wrap.clientWidth||280, H = wrap.clientHeight||280;
+  canvas.width = W; canvas.height = H;
+
+  modalScene = new THREE.Scene();
+  modalCamera = new THREE.PerspectiveCamera(45, W/H, 0.1, 10000);
+  modalClock = new THREE.Clock();
+
+  modalRenderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  modalRenderer.setSize(W, H);
+  modalRenderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  modalRenderer.setClearColor(0x000000, 0);
+
+  // Lighting
+  const ambient = new THREE.AmbientLight(0x222244, 1);
+  modalScene.add(ambient);
+  const keyLight = new THREE.PointLight(0xfff8e0, 3, 2000);
+  keyLight.position.set(300, 200, 300);
+  modalScene.add(keyLight);
+  const fillLight = new THREE.PointLight(0x002244, 1, 1500);
+  fillLight.position.set(-200, -100, -200);
+  modalScene.add(fillLight);
+
+  let group = new THREE.Group();
+  const r = obj.type==='blackhole' ? 60 : (obj.radius||30);
+  const displayR = Math.min(r, 90);
+  const scale = displayR / r;
+
+  if(obj.type==='blackhole'){
+    // Mini black hole
+    const dg = new THREE.TorusGeometry(60,25,2,128);
+    const dm = new THREE.MeshBasicMaterial({color:0xff6600,transparent:true,opacity:0.9,side:THREE.DoubleSide});
+    group.add(new THREE.Mesh(dg,dm));
+    const ig = new THREE.TorusGeometry(40,12,2,128);
+    const im = new THREE.MeshBasicMaterial({color:0xffaa00,transparent:true,opacity:1,side:THREE.DoubleSide});
+    const inner = new THREE.Mesh(ig,im);
+    group.add(inner);
+    const sg2 = new THREE.SphereGeometry(25,32,32);
+    group.add(new THREE.Mesh(sg2, new THREE.MeshBasicMaterial({color:0x000000})));
+    group.rotation.x = 0.3;
+  } else {
+    // Planet sphere
+    const geo = new THREE.SphereGeometry(displayR, 64, 64);
+    const mat = new THREE.MeshPhongMaterial({
+      color: obj.color,
+      emissive: obj.emissive,
+      emissiveIntensity: obj.type==='star' ? 0.6 : 0.3,
+      shininess: obj.type==='star' ? 5 : 80,
+      specular: new THREE.Color(0x334455)
+    });
+    modalPlanetMesh = new THREE.Mesh(geo, mat);
+    group.add(modalPlanetMesh);
+
+    // Atmosphere
+    const atmGeo = new THREE.SphereGeometry(displayR*1.08, 32, 32);
+    const atmMat = new THREE.MeshBasicMaterial({color:obj.color, transparent:true, opacity:0.08, side:THREE.BackSide});
+    group.add(new THREE.Mesh(atmGeo, atmMat));
+
+    // Glow shader
+    const glowGeo = new THREE.SphereGeometry(displayR*1.2, 32, 32);
+    const glowMat = new THREE.ShaderMaterial({
+      uniforms:{c:{value:new THREE.Color(obj.color)},o:{value:0.25}},
+      vertexShader:`varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader:`uniform vec3 c;uniform float o;varying vec3 vN;void main(){float i=pow(0.7-dot(vN,vec3(0,0,1)),2.0);gl_FragColor=vec4(c,o*i);}`,
+      side:THREE.BackSide,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false
+    });
+    group.add(new THREE.Mesh(glowGeo, glowMat));
+
+    // Rings
+    if(obj.type==='ringed' && obj.ringInner && obj.ringOuter){
+      const scaleR = scale || 1;
+      const ri = obj.ringInner * scaleR * (displayR/r);
+      const ro = obj.ringOuter * scaleR * (displayR/r);
+      const rg = new THREE.RingGeometry(ri*0.85, ro*0.85, 128);
+      const rm = new THREE.MeshBasicMaterial({color:obj.color,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+      const ring = new THREE.Mesh(rg, rm);
+      ring.rotation.x = Math.PI/2 + 0.4;
+      group.add(ring);
+      const rg2 = new THREE.RingGeometry(ri*0.78, ri*0.85, 128);
+      const rm2 = new THREE.MeshBasicMaterial({color:obj.color,transparent:true,opacity:0.28,side:THREE.DoubleSide});
+      const ring2 = new THREE.Mesh(rg2, rm2);
+      ring2.rotation.x = Math.PI/2 + 0.4;
+      group.add(ring2);
+    }
+
+    // Star extra glow
+    if(obj.type==='star'){
+      const starLight = new THREE.PointLight(new THREE.Color(obj.color), 2, 1000);
+      group.add(starLight);
+      const coronaGeo = new THREE.SphereGeometry(displayR*1.4, 32, 32);
+      const coronaMat = new THREE.MeshBasicMaterial({color:obj.color,transparent:true,opacity:0.06,side:THREE.BackSide});
+      group.add(new THREE.Mesh(coronaGeo, coronaMat));
+    }
+  }
+
+  modalScene.add(group);
+  modalCamera.position.set(0, 0, displayR * 3.2);
+  modalCamera.lookAt(0,0,0);
+
+  // Add some distant stars in modal background
+  const starGeo = new THREE.BufferGeometry();
+  const sPos = new Float32Array(600);
+  for(let i=0;i<200;i++){
+    const th=Math.random()*Math.PI*2, ph=Math.acos(Math.random()*2-1), r2=500+Math.random()*500;
+    sPos[i*3]=r2*Math.sin(ph)*Math.cos(th);
+    sPos[i*3+1]=r2*Math.sin(ph)*Math.sin(th);
+    sPos[i*3+2]=r2*Math.cos(ph);
+  }
+  starGeo.setAttribute('position',new THREE.BufferAttribute(sPos,3));
+  modalScene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xffffff,size:1.5,transparent:true,opacity:0.5})));
+
+  // Interactive orbit on modal (drag to rotate)
+  let mIsDragging=false, mLast={x:0,y:0}, mRotX=0.3, mRotY=0;
+  canvas.addEventListener('mousedown',e=>{mIsDragging=true;mLast={x:e.clientX,y:e.clientY};e.stopPropagation();});
+  window.addEventListener('mouseup',()=>mIsDragging=false);
+  canvas.addEventListener('mousemove',e=>{
+    if(!mIsDragging)return;
+    mRotY+=(e.clientX-mLast.x)*0.01;
+    mRotX+=(e.clientY-mLast.y)*0.01;
+    mLast={x:e.clientX,y:e.clientY};
+    e.stopPropagation();
+  });
+
+  let autoRotY=0;
+  function renderModal(){
+    modalAnimId=requestAnimationFrame(renderModal);
+    const dt=modalClock.getDelta();
+    if(!mIsDragging) autoRotY+=0.004;
+    group.rotation.y = autoRotY + mRotY;
+    group.rotation.x = mRotX;
+    if(obj.type==='blackhole'){
+      group.children[0].rotation.z+=0.015;
+      group.children[1].rotation.z-=0.022;
+    }
+    modalRenderer.render(modalScene,modalCamera);
+  }
+  renderModal();
+}
+
+function selectObject(obj){
+  openModal(obj);
+  document.getElementById('hd-pos').textContent=`${Math.round(obj.mesh.position.x)}, ${Math.round(obj.mesh.position.y)}, ${Math.round(obj.mesh.position.z)}`;
+}
+
+function closeInfo(){closeModal()}
+
+function focusObject(obj){
+  const r = (obj.mesh._radius||obj.orbit||20);
+  camRadius = Math.max(200, r*4);
+  const wp=obj.mesh.position;
+  panX=wp.x;panY=wp.z;
+  notify('Focused: '+obj.name);
+}
+
+function resetView(){camRadius=2500;camPhi=0.4;camTheta=0;panX=0;panY=0;notify('VIEW RESET')}
+
+function setSpeed(s,el){
+  timeScale=s;
+  document.querySelectorAll('.spd-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('hd-time').textContent=s===0?'PAUSED':`${s}×`;
+  if(Math.abs(s)>9){
+    document.getElementById('mode-badge').textContent=s<0?'REVERSE WARP':'WARP SPEED';
+    document.getElementById('mode-badge').classList.add('show');
+    setTimeout(()=>document.getElementById('mode-badge').classList.remove('show'),1500);
+    document.getElementById('warp').classList.add('active');
+    setTimeout(()=>document.getElementById('warp').classList.remove('active'),500);
+  }
+}
+
+function toggleFeature(f,el){
+  el.classList.toggle('on');
+  if(f==='orbits'){showOrbits=!showOrbits;orbits.forEach(o=>o.visible=showOrbits)}
+  if(f==='labels'){showLabels=!showLabels;labels.forEach(l=>{if(l.div)l.div.style.opacity=showLabels?'1':'0';})}
+  if(f==='nebula'){showNebula=!showNebula;nebulaObjects.forEach(n=>n.visible=showNebula)}
+}
+
+function warpToRandom(){
+  const id=Math.floor(Math.random()*UNIVERSES.length);
+  buildUniverse(id);
+  document.getElementById('warp').classList.add('active');
+  setTimeout(()=>document.getElementById('warp').classList.remove('active'),800);
+  notify('QUANTUM JUMP → '+UNIVERSES[id].name);
+  camRadius=2500+Math.random()*1000;camPhi=0.2+Math.random()*0.8;camTheta=Math.random()*Math.PI*2;
+}
+
+function notify(msg){
+  const n=document.getElementById('notif');
+  n.textContent=msg;n.classList.add('show');
+  clearTimeout(n._t);n._t=setTimeout(()=>n.classList.remove('show'),2000);
+}
+
+function loadProgress(p,txt){
+  document.getElementById('pbar').style.width=p+'%';
+  document.getElementById('ptext').textContent=txt;
+}
+
+// ============================================================
+// ANIMATE
+// ============================================================
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta();
+  totalTime+=timeScale*dt;
+
+  // Orbit objects
+  objects.forEach(obj=>{
+    if(obj.orbit>0){
+      obj.angle+=obj.speed*timeScale*dt*60;
+      obj.mesh.position.x=Math.cos(obj.angle)*obj.orbit+panX;
+      obj.mesh.position.z=Math.sin(obj.angle)*obj.orbit;
+    }
+    if(obj.rot) obj.mesh.rotation.y+=obj.rot*timeScale*dt*60;
+    // Animate black hole accretion
+    if(obj.type==='blackhole'&&obj.mesh._isGroup){
+      obj.mesh.children[0].rotation.z+=0.01*dt*60*timeScale;
+      obj.mesh.children[1].rotation.z-=0.015*dt*60*timeScale;
+    }
+    // Update label position
+  });
+
+  // HTML Labels with overlap prevention
+  if(showLabels){
+    const W=window.innerWidth, H=window.innerHeight;
+    const placed = []; // [{x,y,w,h}]
+    labels.forEach(l=>{
+      if(!l.div) return;
+      const worldPos = l.mesh.position.clone();
+      worldPos.y += l.offset + 8;
+      worldPos.project(camera);
+      const sx = (worldPos.x * 0.5 + 0.5) * W;
+      const sy = (-worldPos.y * 0.5 + 0.5) * H;
+      // Cull behind camera or offscreen
+      if(worldPos.z > 1 || sx < -100 || sx > W+100 || sy < -40 || sy > H+40){
+        l.div.style.opacity='0';
+        return;
+      }
+      // Estimate label dimensions
+      const lw = l.div.textContent.length * 7 + 16;
+      const lh = 18;
+      // Candidate position (centered above planet)
+      let lx = sx, ly = sy - 6;
+      // Check overlaps, shift up if needed
+      let attempts = 0;
+      let collides = true;
+      while(collides && attempts < 8){
+        collides = false;
+        for(const p of placed){
+          if(lx > p.x - lw/2 - p.w/2 && lx < p.x + lw/2 + p.w/2 &&
+             ly > p.y - lh - p.h && ly < p.y + p.h){
+            collides = true;
+            ly -= lh + 2;
+            break;
+          }
+        }
+        attempts++;
+      }
+      placed.push({x:lx,y:ly,w:lw,h:lh});
+      l.div.style.left = lx + 'px';
+      l.div.style.top  = ly + 'px';
+      l.div.style.opacity = '1';
+    });
+  } else {
+    labels.forEach(l=>{ if(l.div) l.div.style.opacity='0'; });
+  }
+
+  // Camera orbit
+  const cx=panX+camRadius*Math.sin(camPhi)*Math.sin(camTheta);
+  const cy=camRadius*Math.cos(camPhi);
+  const cz=camRadius*Math.sin(camPhi)*Math.cos(camTheta);
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(panX,panY*0.3,0);
+
+  // HUD update
+  document.getElementById('hd-pos').textContent=`${Math.round(cx)}, ${Math.round(cy)}, ${Math.round(cz)}`;
+  document.getElementById('hd-dist').textContent=`${Math.round(camRadius)} AU`;
+
+  // Minimap
+  drawMinimap();
+
+  // Nebula shimmer
+  nebulaObjects.forEach((n,i)=>{
+    if(n.material&&n.material.opacity!==undefined){
+      n.material.opacity=n.material.opacity+(Math.sin(totalTime*0.3+i)*0.01);
+      n.material.opacity=Math.max(0.02,Math.min(0.12,n.material.opacity));
+    }
+  });
+
+  renderer.render(scene,camera);
+}
+
+// ============================================================
+// MINIMAP
+// ============================================================
+
+function drawMinimap(){
+  mmCtx.clearRect(0,0,160,160);
+  mmCtx.fillStyle='rgba(0,0,0,0.8)';
+  mmCtx.fillRect(0,0,160,160);
+
+  const cx=80, cy=80, scale=160/Math.max(3000,camRadius*1.8);
+
+  // Grid rings
+  [0.2,0.4,0.6,0.8].forEach(r=>{
+    mmCtx.beginPath();
+    mmCtx.arc(cx,cy,80*r,0,Math.PI*2);
+    mmCtx.strokeStyle='rgba(0,245,255,0.07)';
+    mmCtx.lineWidth=1;
+    mmCtx.stroke();
+  });
+
+  // Orbit circles
+  if(showOrbits){
+    objects.forEach(obj=>{
+      if(obj.orbit>0){
+        mmCtx.beginPath();
+        mmCtx.arc(cx,cy,obj.orbit*scale,0,Math.PI*2);
+        mmCtx.strokeStyle='rgba(0,245,255,0.12)';
+        mmCtx.lineWidth=0.5;
+        mmCtx.stroke();
+      }
+    });
+  }
+
+  // Objects
+  objects.forEach(obj=>{
+    const px=cx+obj.mesh.position.x*scale;
+    const py=cy+obj.mesh.position.z*scale;
+    mmCtx.beginPath();
+    const r=obj.type==='star'?4:obj.type==='blackhole'?5:2;
+    mmCtx.arc(px,py,r,0,Math.PI*2);
+    const c=SOLAR_SYSTEMS[currentUniverse]?.find(d=>d.name===obj.name)?.color||0xffffff;
+    mmCtx.fillStyle='#'+new THREE.Color(c).getHexString();
+    mmCtx.fill();
+  });
+
+  // Camera indicator
+  mmCtx.beginPath();
+  const camPX=cx+(camera.position.x-panX)*scale;
+  const camPY=cy+camera.position.z*scale;
+  mmCtx.arc(camPX,camPY,3,0,Math.PI*2);
+  mmCtx.fillStyle='rgba(255,255,255,0.8)';
+  mmCtx.fill();
+
+  // Crosshair lines
+  mmCtx.strokeStyle='rgba(0,245,255,0.15)';
+  mmCtx.lineWidth=0.5;
+  mmCtx.beginPath();mmCtx.moveTo(cx,0);mmCtx.lineTo(cx,160);mmCtx.stroke();
+  mmCtx.beginPath();mmCtx.moveTo(0,cy);mmCtx.lineTo(160,cy);mmCtx.stroke();
+}
+
+// ============================================================
+// START
+// ============================================================
+
+document.getElementById('enter-btn').addEventListener('click',()=>{
+  document.getElementById('loader').classList.add('fade');
+  setTimeout(()=>{document.getElementById('loader').style.display='none';},1600);
+  animate();
+  notify('WELCOME TO THE COSMOS');
+});
+
+window.addEventListener('load',init);
+</script>
+</body>
+</html>
